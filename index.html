@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>117 Languages — One Portrait</title>
+  <meta name="description" content="An interactive typographic portrait formed from 'I love you' in 117 languages. Move across the portrait to reveal its true colors and read each language up close." />
+  <meta name="theme-color" content="#040406" />
+
+  <!-- Multilingual Noto font stack + editorial italic display serif for online crispness.
+       Local system fallbacks (Nirmala UI, Malgun Gothic, Yu Gothic, Ebrima, Leelawadee UI, Segoe UI, Georgia) keep offline rendering clean. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600;1,700&family=DM+Sans:wght@400;500;600&family=Noto+Sans+Arabic:wght@500;600&family=Noto+Sans+Bengali:wght@500;600&family=Noto+Sans+Devanagari:wght@500;600&family=Noto+Sans+Ethiopic:wght@500;600&family=Noto+Sans+Gujarati:wght@500;600&family=Noto+Sans+Gurmukhi:wght@500;600&family=Noto+Sans+Hebrew:wght@500;600&family=Noto+Sans+JP:wght@500;600&family=Noto+Sans+KR:wght@500;600&family=Noto+Sans+Kannada:wght@500;600&family=Noto+Sans+Khmer:wght@500;600&family=Noto+Sans+Lao:wght@500;600&family=Noto+Sans+Malayalam:wght@500;600&family=Noto+Sans+Myanmar:wght@500;600&family=Noto+Sans+Oriya:wght@500;600&family=Noto+Sans+SC:wght@500;600&family=Noto+Sans+Sinhala:wght@500;600&family=Noto+Sans+TC:wght@500;600&family=Noto+Sans+Tamil:wght@500;600&family=Noto+Sans+Telugu:wght@500;600&family=Noto+Sans+Thai:wght@500;600&family=Noto+Sans:wght@500;600&family=Noto+Serif:wght@500;600&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <main class="stage" id="stage" aria-label="Interactive typographic portrait made of 117 languages">
+    <!-- WebGL full-viewport canvas -->
+    <canvas id="portraitCanvas" class="portrait-canvas"></canvas>
+
+    <!-- Cinematic "I Love You" macro zoom-out intro overlay (instant frame-0 hero; seamlessly locks onto center atlas word) -->
+    <div id="introOverlay" class="intro-overlay" aria-label="Intro animation">
+      <div id="introWord" class="intro-word" aria-hidden="true">
+        <span class="intro-word-text">I Love <em class="intro-accent">You</em></span>
+      </div>
+    </div>
+
+    <!-- Whisper-minimal top bar -->
+    <header class="top-bar intro-hud" id="topBar" aria-label="Portrait controls">
+      <div class="brand-group">
+        <span class="brand-title">117 Voices</span>
+        <span class="brand-meta" id="phraseCount" title="Unique phrases rendered across the portrait">— phrases</span>
+      </div>
+
+      <nav class="top-actions" aria-label="Quick actions">
+        <button type="button" class="pill-btn" id="btnFind" aria-expanded="false" aria-controls="langDrawer" title="Search and fly to any of the 117 languages (/)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <span>Languages</span>
+          <span class="pill-count" id="seenCount">0/117</span>
+        </button>
+
+        <button type="button" class="pill-btn icon-only" id="btnReplay" title="Replay zoom-out intro" aria-label="Replay zoom-out intro">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        </button>
+
+        <button type="button" class="pill-btn icon-only" id="btnSnapshot" title="Save snapshot PNG" aria-label="Save snapshot PNG">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        </button>
+
+        <button type="button" class="pill-btn icon-only" id="btnFullscreen" title="Toggle fullscreen (F)" aria-label="Toggle fullscreen">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></svg>
+        </button>
+      </nav>
+    </header>
+
+    <!-- Poetic editorial overlay (crossfades subtly with hovered facial region, fades away when zoomed deep) -->
+    <section class="hero-caption intro-hud" id="heroCaption" aria-live="polite">
+      <h1 class="caption-line" id="captionText">
+        <span class="caption-row">117 languages.</span>
+        <span class="caption-row">Only one <em class="accent-word">you.</em></span>
+      </h1>
+      <p class="caption-hint" id="captionHint">Move to reveal color · Scroll to read up close</p>
+    </section>
+
+    <!-- Floating hover language card (tracks cursor smoothly, exact sampled RGB accent) -->
+    <div id="langTooltip" class="lang-tooltip" role="status" aria-hidden="true">
+      <div class="tooltip-head">
+        <span class="tooltip-swatch" id="tooltipSwatch"></span>
+        <span class="tooltip-lang" id="tooltipLang">IRISH</span>
+      </div>
+      <div class="tooltip-phrase" id="tooltipPhrase">Tá grá agam duit</div>
+    </div>
+
+    <!-- Compact floating bottom control dock -->
+    <div class="control-dock intro-hud" id="controlDock" role="toolbar" aria-label="Portrait view and color controls">
+      <div class="dock-segment" role="group" aria-label="Viewpoint">
+        <button type="button" class="dock-btn active" data-view="full" title="Full portrait (1)">Full</button>
+        <button type="button" class="dock-btn" data-view="eyes" title="Zoom to eyes (2)">Eyes</button>
+        <button type="button" class="dock-btn" data-view="smile" title="Zoom to smile (3)">Smile</button>
+      </div>
+
+      <span class="dock-divider" aria-hidden="true"></span>
+
+      <div class="dock-segment" role="group" aria-label="Color reveal mode">
+        <button type="button" class="dock-btn active" data-mode="hover" title="Color trails softly behind your cursor (C)">Hover</button>
+        <button type="button" class="dock-btn" data-mode="paint" title="Paint lasting color across the portrait">Paint</button>
+        <button type="button" class="dock-btn" data-mode="full" title="Reveal the full portrait in color">Color</button>
+        <button type="button" class="dock-btn" data-mode="mono" title="Pure monochrome typography">Mono</button>
+      </div>
+
+      <span class="dock-divider" aria-hidden="true"></span>
+
+      <div class="dock-segment" role="group" aria-label="Extra controls">
+        <button type="button" class="dock-btn active" id="btnTilt" aria-pressed="true" title="Toggle subtle 3D depth parallax">3D</button>
+        <button type="button" class="dock-btn" id="btnClearPaint" hidden title="Clear painted color trail">Clear</button>
+        <button type="button" class="dock-btn" id="btnSweep" title="Send a soft color wave across the face (Space)">Sweep</button>
+        <button type="button" class="dock-btn" id="btnZoomOut" title="Zoom out (-)" aria-label="Zoom out">−</button>
+        <span class="zoom-readout" id="zoomReadout" aria-live="polite">1.0×</span>
+        <button type="button" class="dock-btn" id="btnZoomIn" title="Zoom in (+)" aria-label="Zoom in">+</button>
+      </div>
+    </div>
+
+    <!-- Accessible slide-over Language Finder & Photo Swap drawer -->
+    <aside id="langDrawer" class="lang-drawer" aria-label="Explore all 117 languages" aria-hidden="true">
+      <div class="drawer-head">
+        <div>
+          <h2>117 Languages</h2>
+          <p class="drawer-sub">Pick any language to glide straight to it on the portrait.</p>
+        </div>
+        <button type="button" class="pill-btn icon-only" id="btnCloseDrawer" aria-label="Close languages drawer">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="drawer-search-wrap">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" id="langSearch" placeholder="Search language or phrase… (e.g. Hindi, Irish, 愛)" autocomplete="off" spellcheck="false" />
+      </div>
+
+      <div class="drawer-list" id="langList" role="list"></div>
+
+      <div class="drawer-foot">
+        <label class="upload-btn" for="photoInput">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+          <span>Try your own photo</span>
+        </label>
+        <input type="file" id="photoInput" accept="image/*" hidden />
+        <button type="button" class="text-btn" id="btnRestoreDefault" hidden>Restore original</button>
+        <p class="credit-note">Stays in your browser. 117-language dataset adapted from <a href="https://github.com/RohitN22595/rose-of-117-languages" target="_blank" rel="noopener noreferrer">CodeSmash</a> (MIT).</p>
+      </div>
+    </aside>
+
+    <!-- Click-away backdrop for drawer -->
+    <div id="drawerBackdrop" class="drawer-backdrop" aria-hidden="true"></div>
+
+    <!-- Brief subtle toast notification -->
+    <div id="toast" class="toast" role="status" aria-live="polite" aria-hidden="true"></div>
+
+    <!-- Fallback if WebGL unavailable -->
+    <noscript>
+      <div class="no-js-notice">Please enable JavaScript to view the interactive 117-language portrait.</div>
+    </noscript>
+  </main>
+
+  <script src="js/portrait-data.js"></script>
+  <script src="js/languages.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
